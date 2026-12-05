@@ -59,26 +59,3 @@ provider "registry.terraform.io/hashicorp/random" {
     "zh:eac7b63e86c749c7d48f527671c7aee5b4e26c10be6ad7232d6860167f99dbb0",
   ]
 }
-
-provider "registry.terraform.io/jonascrevecoeur/azuresql" {
-  version     = "5.3.1"
-  constraints = "5.3.1"
-  hashes = [
-    "h1:9JuvRinRwz6A+suvV3H6HnarKmhBvkZWj/YdWLroHMk=",
-    "zh:0dde99e7b343fa01f8eefc378171fb8621bedb20f59157d6cc8e3d46c738105f",
-    "zh:132aab7ae7d7b601faf86f583c0ab17436ba0730d374303163be461eeef4091e",
-    "zh:1711729f9f5ecd99c11b6d13d674bf339a29c80a7eab1543e8fc0fdfffbcea47",
-    "zh:19fdde4fa6aa5a81249f4fa16d024a45186ef16c29a98e74b0183bfa86f261dc",
-    "zh:1d54d2abbadb89df87e6e682c07b9afb55480bb90a1660e559043b7d7fa03e28",
-    "zh:2e3cf9d6f8bebd19ee55bc8d7a9fdaff0ddd248c7f2a38878b9d10677d44bc0e",
-    "zh:390897551f3795946825a2972f5a6db7a8e2598142df8fdd61710a7667a4f2f1",
-    "zh:71c929131eac3740666a352fbd13e1c9de9a47c24addd63a024f5653cc32a7a4",
-    "zh:7484cb1dce5fd9d89bdc47624a47e7c3c423dc02186c567c9d1006e8f5157969",
-    "zh:7807427d4b922e005cfbfc09559677508cd75510b646d35dc92810f8b2ba367a",
-    "zh:7ee212e65dc866fbdbf60803d165300fea2502cf72e9f36b3e39443284cfe11f",
-    "zh:a19fa7fba597b70e762a1a013e432829415e6b728c2ee021183100cd240bd380",
-    "zh:a41952fc2a0037de1b4e2f1529f50b294bb5fe572f1a81f4ea0fc01ebc0c5b72",
-    "zh:f27225bf37f0b0cba2d09042696aaf924f3cbd3a2220d00e556af8d2f2838a78",
-    "zh:fd00fb96599ae55867832b3dd52e63dde33bc784e46466fce78e2cb1ba1cbca7",
-  ]
-}
