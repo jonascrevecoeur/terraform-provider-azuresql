@@ -263,6 +263,23 @@ func SetUserDefaultSchemaName(ctx context.Context, connection Connection, userNa
 	}
 }
 
+func SetUserPassword(ctx context.Context, connection Connection, userName string, password string) {
+	if strings.TrimSpace(userName) == "" || password == "" {
+		logging.AddError(ctx, "Invalid user password", "user name and password must not be empty")
+		return
+	}
+
+	// DDL statements don't accept parameters, so the password is escaped as a string literal.
+	query := fmt.Sprintf("ALTER USER %s WITH PASSWORD = %s", quoteIdentifier(userName), quoteString(password))
+	if _, err := connection.Connection.ExecContext(ctx, query); err != nil {
+		logging.AddError(ctx, fmt.Sprintf("Setting password for user %s failed", userName), err)
+	}
+}
+
+func quoteString(value string) string {
+	return "N'" + strings.ReplaceAll(value, "'", "''") + "'"
+}
+
 func quoteIdentifier(identifier string) string {
 	return "[" + strings.ReplaceAll(identifier, "]", "]]") + "]"
 }

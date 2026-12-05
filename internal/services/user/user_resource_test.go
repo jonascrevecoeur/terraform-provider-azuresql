@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 type UserResource struct{}
@@ -293,6 +295,79 @@ func TestAccDBSQLLogin(t *testing.T) {
 	}
 }
 
+func TestAccDBSQLLoginImportPassword(t *testing.T) {
+	acceptance.PreCheck(t)
+	data := acceptance.BuildTestData(t)
+	r := UserResource{}
+
+	var userId string
+	captureId := func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources["azuresql_user.test"]
+		if !ok {
+			return fmt.Errorf("azuresql_user.test not found in state")
+		}
+		userId = rs.Primary.ID
+		return nil
+	}
+	// userId is only known once step 1 ran, so compare against it at check time.
+	checkNotRecreated := resource.TestCheckResourceAttrWith("azuresql_user.test", "id", func(id string) error {
+		if id != userId {
+			return fmt.Errorf("user was recreated: id changed from %s to %s", userId, id)
+		}
+		return nil
+	})
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: acceptance.TestAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: r.user_with_database_login_password(data.SQLDatabase_connection, data.RandomString, "Difficultpassword12!abc13!!"),
+				Check:  captureId,
+			},
+			{
+				// Forget the user without dropping it, so it can be imported again.
+				Config: r.user_removed_from_state(),
+			},
+			{
+				// Import with a different password than the user was created with.
+				Config:             r.user_with_database_login_password(data.SQLDatabase_connection, data.RandomString, "Otherpassword12!abc13!!"),
+				ResourceName:       "azuresql_user.test",
+				ImportState:        true,
+				ImportStatePersist: true,
+				ImportStateIdFunc:  func(*terraform.State) (string, error) { return userId, nil },
+			},
+			{
+				// The imported state has no password: adopting it must be an in-place update
+				// that applies the configured password, not a replacement.
+				Config: r.user_with_database_login_password(data.SQLDatabase_connection, data.RandomString, "Otherpassword12!abc13!!"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("azuresql_user.test", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("azuresql_user.test", "password", "Otherpassword12!abc13!!"),
+					checkNotRecreated,
+				),
+			},
+			{
+				// Changing the password, including to a value with a quote, is also in place.
+				Config: r.user_with_database_login_password(data.SQLDatabase_connection, data.RandomString, "Third'password12!abc13!!"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("azuresql_user.test", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: checkNotRecreated,
+			},
+			{
+				Config:   r.user_with_database_login_password(data.SQLDatabase_connection, data.RandomString, "Third'password12!abc13!!"),
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
 func (r UserResource) basic_server(connection string, username string, authentication string) string {
 	template := r.template()
 
@@ -412,6 +487,10 @@ func (r UserResource) server_with_login(connection string, random string) string
 }
 
 func (r UserResource) user_with_database_login(connection string, name string) string {
+	return r.user_with_database_login_password(connection, name, "Difficultpassword12!abc13!!")
+}
+
+func (r UserResource) user_with_database_login_password(connection string, name string, password string) string {
 	return fmt.Sprintf(
 		`
 		%[1]s
@@ -420,9 +499,23 @@ func (r UserResource) user_with_database_login(connection string, name string) s
 			database 		= "%[2]s"
 			name           	= "user_database_login_%[3]s"
 			authentication 	= "DBSQLLogin"
-			password 		= "Difficultpassword12!abc13!!"
+			password 		= "%[4]s"
 		}
-		`, r.template(), connection, name)
+		`, r.template(), connection, name, password)
+}
+
+func (r UserResource) user_removed_from_state() string {
+	return fmt.Sprintf(
+		`
+		%[1]s
+
+		removed {
+			from = azuresql_user.test
+			lifecycle {
+				destroy = false
+			}
+		}
+		`, r.template())
 }
 
 func (r UserResource) database_with_login(server string, database string, random string) string {
