@@ -95,9 +95,16 @@ func (r RoleResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanReq
 		return
 	}
 
-	server := state.Server.ValueString()
-	database := state.Database.ValueString()
-	connection := r.ConnectionCache.Connect_server_or_database(ctx, server, database, false)
+	// Only the SQL provider is needed, which is part of the connection id.
+	// Parse it instead of connecting, so a plan doesn't require access to the server.
+	connectionId := state.Database.ValueString()
+	if state.Server.ValueString() != "" {
+		connectionId = state.Server.ValueString()
+	}
+	connection := sql.ParseConnectionId(ctx, connectionId)
+	if logging.HasError(ctx) {
+		return
+	}
 
 	// ALTER AUTHORIZATION ON ROLE:: is not supported on Synapse serverless or dedicated
 	// -> a replace is required when owner changes
