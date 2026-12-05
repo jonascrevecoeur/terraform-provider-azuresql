@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -42,7 +41,7 @@ func (r *UserResource) Metadata(_ context.Context, req resource.MetadataRequest,
 type replaceIfSetOrChanged struct{}
 
 func (m replaceIfSetOrChanged) Description(ctx context.Context) string {
-	return "Setting or changing this attribute forces replacement. A null prior state, as after an import, does not."
+	return "Setting or changing entraid_identifier forces replacement."
 }
 
 func (m replaceIfSetOrChanged) MarkdownDescription(ctx context.Context) string {
@@ -54,7 +53,13 @@ func (m replaceIfSetOrChanged) PlanModifyString(
 	req planmodifier.StringRequest,
 	resp *planmodifier.StringResponse,
 ) {
-	if req.PlanValue.IsUnknown() || req.StateValue.IsUnknown() || req.StateValue.IsNull() {
+	if req.StateValue.IsUnknown() || req.StateValue.IsNull() {
+		return
+	}
+
+	// A value that is only known after apply may differ from the current one.
+	if req.PlanValue.IsUnknown() {
+		resp.RequiresReplace = true
 		return
 	}
 
@@ -74,9 +79,6 @@ func (r *UserResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Unique identifier for terraform used to import the resource.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"database": schema.StringAttribute{
 				Optional:    true,
@@ -106,18 +108,12 @@ func (r *UserResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 			"password": schema.StringAttribute{
 				Optional:    true,
-				Description: "Password for the new user, if creating a DB-scoped user with a password.",
-				PlanModifiers: []planmodifier.String{
-					replaceIfSetOrChanged{},
-				},
-				Sensitive: true,
+				Description: "Password for the user, if it is a DB-scoped user with a password (`DBSQLLogin`). Changing it updates the password in place. The password can't be read from the database, so after an import the configured password is applied on the next apply.",
+				Sensitive:   true,
 			},
 			"principal_id": schema.Int64Attribute{
 				Computed:    true,
 				Description: "Principal ID of the user in the database.",
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.UseStateForUnknown(),
-				},
 			},
 			"authentication": schema.StringAttribute{
 				Required:    true,
@@ -132,9 +128,6 @@ func (r *UserResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"type": schema.StringAttribute{
 				Computed:    true,
 				Description: "Type of the user in the database. Possible types are TODO.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"login": schema.StringAttribute{
 				Optional:    true,
@@ -412,7 +405,12 @@ func (r *UserResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 
 	user := sql.GetUserFromPrincipalId(ctx, connection, state.PrincipalId.ValueInt64())
-	if logging.HasError(ctx) || user.Id == "" {
+	if logging.HasError(ctx) {
+		return
+	}
+	if user.Id == "" {
+		logging.AddError(ctx, "Updating azuresql_user failed",
+			fmt.Sprintf("User %s no longer exists in the database", state.Name.ValueString()))
 		return
 	}
 
@@ -438,6 +436,13 @@ func (r *UserResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		}
 	}
 
+	if !plan.Password.IsNull() && !plan.Password.Equal(state.Password) {
+		// Also covers a freshly imported user, whose password is null in state.
+		sql.SetUserPassword(ctx, connection, user.Name, plan.Password.ValueString())
+		if logging.HasError(ctx) {
+			return
+		}
+	}
 	state.Password = plan.Password
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)

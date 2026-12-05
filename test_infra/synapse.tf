@@ -22,7 +22,7 @@ resource "azurerm_storage_data_lake_gen2_filesystem" "synapse" {
 resource "azurerm_synapse_workspace" "this" {
   name                                 = "azuresql${local.random_string}"
   resource_group_name                  = azurerm_resource_group.this.name
-  location                             = azurerm_resource_group.this.location
+  location                             = local.dbregion
   storage_data_lake_gen2_filesystem_id = azurerm_storage_data_lake_gen2_filesystem.synapse.id
   sql_administrator_login              = "sqladminuser"
   sql_administrator_login_password     = random_password.synapse.result

@@ -5,9 +5,9 @@ resource "random_password" "sqlserver" {
 }
 
 resource "azurerm_mssql_server" "this" {
-  name                         = "azuresql-${local.random_string}"
+  name                         = "azuresql-${local.random_string}-fr"
   resource_group_name          = azurerm_resource_group.this.name
-  location                     = azurerm_resource_group.this.location
+  location                     = local.dbregion
   version                      = "12.0"
   administrator_login          = "azuresqladmin"
   administrator_login_password = random_password.sqlserver.result

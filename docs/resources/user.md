@@ -89,7 +89,7 @@ The following arguments are supported:
 
 - `login` (Optional, String) The ID of the `azuresql_login` resource specifying the login credentials. Available only when `authentication=SQLLogin`. 
 
-- `password` (Optional, String) The password of the user. Available only when `authentication=DBSQLLogin`.
+- `password` (Optional, String) The password of the user. Available only when `authentication=DBSQLLogin`. Changing the password updates it in place, so the user keeps its permissions.
 
 - `entraid_identifier` (Optional, String, **Preview**) Provision a user by providing their EntraID identifier. For Entra ID users and groups, use thier object ID; for service principals, use their application (client) ID.  This option is only available for SQL server with `authentication="AzureAD"`.
 - `default_schema` (Optional, String) ID of the `azuresql_schema` used as the user's default schema. This option is available for database users. When not set, SQL Server uses `dbo` as the default schema.
@@ -115,3 +115,5 @@ You can import a user using
 ```shell
 terraform import azuresql_user.<resource name> <id>
 ```
+
+~> The password of a `DBSQLLogin` user can't be read from the database. After an import, the next `terraform apply` sets the user's password to the configured `password`.
