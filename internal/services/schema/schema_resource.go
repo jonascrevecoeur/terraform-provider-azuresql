@@ -84,8 +84,12 @@ func (r SchemaResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 		return
 	}
 
-	database := state.Database.ValueString()
-	connection := r.ConnectionCache.Connect(ctx, database, false, false)
+	// Only the SQL provider is needed, which is part of the connection id.
+	// Parse it instead of connecting, so a plan doesn't require access to the server.
+	connection := sql.ParseConnectionId(ctx, state.Database.ValueString())
+	if logging.HasError(ctx) {
+		return
+	}
 
 	// in Synapse serverless alter authorization cannot be used
 	// -> a replace is required when owner changes
