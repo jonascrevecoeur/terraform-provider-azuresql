@@ -7,6 +7,12 @@ description: |-
 
 # Changelog
 
+## 5.5.1
+
+**Fixes:**
+
+* `azuresql_schema` and `azuresql_role` no longer connect to the SQL server during plan (#237).
+
 ## 5.5.0
 
 **Features:**
